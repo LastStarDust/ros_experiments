@@ -1,0 +1,151 @@
+# Message link tracepoints for Jazzy: ros2/ros2_tracing PR #233 (port of the article author's
+# message-link-instrumentation branch), applied to ros2_tracing jazzy @ e19e186c37.
+# Usage: git -C <ws>/src/ros2_tracing apply <this file>
+diff --git a/tracetools/include/tracetools/tp_call.h b/tracetools/include/tracetools/tp_call.h
+index 0a265da..37aa795 100644
+--- a/tracetools/include/tracetools/tp_call.h
++++ b/tracetools/include/tracetools/tp_call.h
+@@ -514,3 +514,33 @@ TRACEPOINT_EVENT(
+ #include <lttng/tracepoint-event.h>
+ 
+ #endif  // TRACETOOLS__TP_CALL_H_
++TRACEPOINT_EVENT(
++  TRACEPOINT_PROVIDER,
++  message_link_periodic_async,
++  TP_ARGS(
++    const void **, subs_arg,
++    const size_t, num_subs_arg,
++    const void **, pubs_arg,
++    const size_t, num_pubs_arg
++  ),
++  TP_FIELDS(
++    ctf_sequence_hex(const void *, subs, subs_arg, size_t, num_subs_arg)
++    ctf_sequence_hex(const void *, pubs, pubs_arg, size_t, num_pubs_arg)
++  )
++)
++
++TRACEPOINT_EVENT(
++  TRACEPOINT_PROVIDER,
++  message_link_partial_sync,
++  TP_ARGS(
++    const void **, subs_arg,
++    const size_t, num_subs_arg,
++    const void **, pubs_arg,
++    const size_t, num_pubs_arg
++  ),
++  TP_FIELDS(
++    ctf_sequence_hex(const void *, subs, subs_arg, size_t, num_subs_arg)
++    ctf_sequence_hex(const void *, pubs, pubs_arg, size_t, num_pubs_arg)
++  )
++)
++
+diff --git a/tracetools/include/tracetools/tracetools.h b/tracetools/include/tracetools/tracetools.h
+index af2f604..37a3124 100644
+--- a/tracetools/include/tracetools/tracetools.h
++++ b/tracetools/include/tracetools/tracetools.h
+@@ -651,6 +651,46 @@ _DECLARE_TRACEPOINT(
+   rclcpp_ring_buffer_clear,
+   const void * buffer)
+ 
++/// `message_link_periodic_async`
++/**
++ * Message link annotation for periodic asynchronous N-to-M link.
++ *
++ * This tracepoint is an initialization-phase annotation that can be used to build a graph of the
++ * flow of messages across a ROS 2 system. This corresponds to one of the two indirect causal
++ * message links described in Section IV-B.2 of https://arxiv.org/abs/2204.10208.
++ *
++ * \param[in] subs pointers to the `rcl` handles of the subscriptions in the link
++ * \param[in] num_subs the number of subscriptions in the link
++ * \param[in] pubs pointers to the `rcl` handles of the publishers in the link
++ * \param[in] num_pubs the number of publishers in the link
++ */
++_DECLARE_TRACEPOINT(
++  message_link_periodic_async,
++  const void ** subs,
++  const size_t num_subs,
++  const void ** pubs,
++  const size_t num_pubs)
++
++/// `message_link_partial_sync`
++/**
++ * Message link annotation for partial synchronous N-to-M link.
++ *
++ * This tracepoint is an initialization-phase annotation that can be used to build a graph of the
++ * flow of messages across a ROS 2 system. This corresponds to one of the two indirect causal
++ * message links described in Section IV-B.2 of https://arxiv.org/abs/2204.10208.
++ *
++ * \param[in] subs pointers to the `rcl` handles of the subscriptions in the link
++ * \param[in] num_subs the number of subscriptions in the link
++ * \param[in] pubs pointers to the `rcl` handles of the publishers in the link
++ * \param[in] num_pubs the number of publishers in the link
++ */
++_DECLARE_TRACEPOINT(
++  message_link_partial_sync,
++  const void ** subs,
++  const size_t num_subs,
++  const void ** pubs,
++  const size_t num_pubs)
++
+ #ifdef __cplusplus
+ }
+ #endif
+diff --git a/tracetools/src/tracetools.c b/tracetools/src/tracetools.c
+index 015a435..5550073 100644
+--- a/tracetools/src/tracetools.c
++++ b/tracetools/src/tracetools.c
+@@ -424,3 +424,29 @@ DEFINE_TRACEPOINT(
+ #endif
+ 
+ #endif  // TRACETOOLS_DISABLED
++DEFINE_TRACEPOINT(
++  message_link_periodic_async,
++  TRACEPOINT_PARAMS(
++    const void ** subs,
++    const size_t num_subs,
++    const void ** pubs,
++    const size_t num_pubs),
++  TRACEPOINT_ARGS(
++    subs,
++    num_subs,
++    pubs,
++    num_pubs))
++
++DEFINE_TRACEPOINT(
++  message_link_partial_sync,
++  TRACEPOINT_PARAMS(
++    const void ** subs,
++    const size_t num_subs,
++    const void ** pubs,
++    const size_t num_pubs),
++  TRACEPOINT_ARGS(
++    subs,
++    num_subs,
++    pubs,
++    num_pubs))
++
+diff --git a/tracetools_trace/tracetools_trace/tools/names.py b/tracetools_trace/tracetools_trace/tools/names.py
+index ab5d37a..8c8c538 100644
+--- a/tracetools_trace/tracetools_trace/tools/names.py
++++ b/tracetools_trace/tracetools_trace/tools/names.py
+@@ -96,7 +96,9 @@ DEFAULT_EVENTS_ROS = [
+     tracepoints.rclcpp_construct_ring_buffer,
+     tracepoints.rclcpp_ring_buffer_enqueue,
+     tracepoints.rclcpp_ring_buffer_dequeue,
+-    tracepoints.rclcpp_ring_buffer_clear
++    tracepoints.rclcpp_ring_buffer_clear,
++    tracepoints.message_link_periodic_async,
++    tracepoints.message_link_partial_sync
+ ]
+ 
+ DEFAULT_EVENTS_UST = DEFAULT_EVENTS_ROS
+diff --git a/tracetools_trace/tracetools_trace/tools/tracepoints.py b/tracetools_trace/tracetools_trace/tools/tracepoints.py
+index 1e7b76a..40eac88 100644
+--- a/tracetools_trace/tracetools_trace/tools/tracepoints.py
++++ b/tracetools_trace/tracetools_trace/tools/tracepoints.py
+@@ -49,3 +49,5 @@ rclcpp_construct_ring_buffer = 'ros2:rclcpp_construct_ring_buffer'
+ rclcpp_ring_buffer_enqueue = 'ros2:rclcpp_ring_buffer_enqueue'
+ rclcpp_ring_buffer_dequeue = 'ros2:rclcpp_ring_buffer_dequeue'
+ rclcpp_ring_buffer_clear = 'ros2:rclcpp_ring_buffer_clear'
++message_link_periodic_async = 'ros2:message_link_periodic_async'
++message_link_partial_sync = 'ros2:message_link_partial_sync'

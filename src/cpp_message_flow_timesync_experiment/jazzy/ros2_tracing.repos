@@ -1,0 +1,7 @@
+# ros2_tracing (Jazzy) to build from source with jazzy/ros2_tracing_message_link.patch applied.
+# The message_link_* tracepoints are part of ros2_tracing >= 8.10 (rolling) but not of Jazzy.
+repositories:
+  ros2_tracing:
+    type: git
+    url: https://github.com/ros2/ros2_tracing.git
+    version: e19e186c3768bf8f8c86c752d4d57182dc4e68ea
