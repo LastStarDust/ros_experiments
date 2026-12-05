@@ -5,7 +5,8 @@ Can the ROS 2 message flow analysis of
 link one output message to **all** of its inputs when the node uses
 `message_filters::TimeSynchronizer` (ExactTime)?
 
-Target: **ROS 2 Jazzy, eProsima Fast DDS (`rmw_fastrtps_cpp`)**.
+Target: **ROS 2 Rolling, eProsima Fast DDS (`rmw_fastrtps_cpp`)**. The `message_link_*`
+annotation tracepoints are part of ros2_tracing from 8.10, so Rolling needs no extra setup.
 
 ## Short answer
 
@@ -13,19 +14,20 @@ Target: **ROS 2 Jazzy, eProsima Fast DDS (`rmw_fastrtps_cpp`)**.
   completes the set, so the analysis only links the output to that one input.
 * **With the `message_link_partial_sync` annotation, emitted from the node's own code: yes**, the
   output is linked to every input. `message_filters`, `rclcpp` and `ros2_tracing` do not need to be modified.
-  On Jazzy, the tracepoint itself has to be added to ros2_tracing (see below). It is upstream from
-  ros2_tracing 8.10 (rolling).
 * **Limit:** the analysis takes, for each input, the most recent message *received* before the
   output. TimeSynchronizer matches by `header.stamp`. When one input lags the other by more than one
   period, the link points to the wrong message.
 
-## Results (Jazzy, Fast DDS, 10 Hz, 10 s)
+## Results (Rolling, Fast DDS, 10 Hz, 10 s)
+
+Tested with Rolling built from source (Dec 2026): tracetools 9.0.1, message_filters 8.0.5,
+Fast DDS 3.6.3 (on Ubuntu 24.04; Rolling targets 26.04).
 
 | Scenario | `annotate` | Input links per output | Linked inputs == inputs used by TimeSynchronizer |
 |---|---|---|---|
 | lockstep (inputs arrive together) | false | 1 | 0/99 (one input missing) |
 | lockstep | true | 2 | **97/97** |
-| lag (input b ~120 ms late) | false | 1 | 0/97 (one input missing) |
+| lag (input b ~120 ms late) | false | 1 | 0/98 (one input missing) |
 | lag | true | 2 | **0/97** (a(k+1) or later linked instead of a(k)) |
 
 ## Contents
@@ -38,7 +40,6 @@ Target: **ROS 2 Jazzy, eProsima Fast DDS (`rmw_fastrtps_cpp`)**.
 | `launch/timesync_lockstep.launch.py` | `source(a,b) -> time_sync(ab->c)` |
 | `launch/timesync_lag.launch.py` | `source(a,d)`, `d -> relay -> e -> relay -> f -> relay -> b`, `time_sync(ab->c)` |
 | `scripts/check_links.py` | Applies the Trace Compass link rules to a trace and compares with the node's ground truth |
-| `jazzy/` | ros2_tracing (Jazzy) + patch adding the `message_link_*` tracepoints |
 
 The launch files follow the author's
 [ros2-message-flow-analysis](https://github.com/christophebedard/ros2-message-flow-analysis)
@@ -47,22 +48,17 @@ examples (`tracetools_launch` `Trace` action, `ros2:*` UST events). They set
 [test-case nodes](https://github.com/christophebedard/ros2-message-flow-test-cases) are fetched by
 CMake at a pinned commit and reused as is.
 
-## Setup (Jazzy)
+## Setup (Rolling)
+
+In the repository's `ros:rolling` devcontainer, or any Rolling install:
 
 ```bash
-sudo apt install lttng-tools liblttng-ust-dev liblttng-ctl-dev python3-lttng python3-babeltrace
-# from the workspace root, with this repository in src/
-vcs import src < src/ros_experiments/src/cpp_message_flow_timesync_experiment/jazzy/ros2_tracing.repos
-git -C src/ros2_tracing apply \
-  ../ros_experiments/src/cpp_message_flow_timesync_experiment/jazzy/ros2_tracing_message_link.patch
+sudo apt install lttng-tools liblttng-ust-dev python3-lttng python3-babeltrace
 rosdep install --from-paths src --ignore-src -y
-colcon build --packages-up-to cpp_message_flow_timesync_experiment tracetools_launch
+colcon build --packages-up-to cpp_message_flow_timesync_experiment
 source install/setup.bash
 ros2 run tracetools status   # must print "Tracing enabled"
 ```
-
-On rolling (ros2_tracing >= 8.10), skip the `vcs import` and `git apply` steps.
-If tracetools has no `message_link_*` tracepoints, CMake prints a warning and `annotate:=true` only logs a warning.
 
 ## Run and check
 
@@ -85,7 +81,7 @@ rules of the Trace Compass incubator ROS 2 plugin, which is the paper's analysis
   instance at the publication time or, if none, the previous one
   (`getWaitPartialSyncSegmentsBeforePublication`, `getPreviousSubCallbackInstanceInterval`).
 * A publication is matched to its reception by `rmw_publish.timestamp == rmw_take.source_timestamp`
-  on the same topic. With Jazzy's rmw-level tracepoints, no DDS fork is needed.
+  on the same topic. With the rmw-level tracepoints (Jazzy and later), no DDS fork is needed.
 
 To view the flows in Trace Compass, open the trace folders, install the ROS 2 features of the
 Trace Compass Incubator, and run *Message Flow* on a `/topic_c` publication.

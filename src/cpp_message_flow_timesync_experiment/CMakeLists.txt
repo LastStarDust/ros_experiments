@@ -38,23 +38,6 @@ FetchContent_Declare(ros2_message_flow_testcases
 )
 FetchContent_MakeAvailable(ros2_message_flow_testcases)
 
-# The message link annotation tracepoints are in ros2_tracing >= 8.10 (rolling). On Jazzy, they
-# come from jazzy/ros2_tracing_message_link.patch. Without them, the nodes build but cannot annotate.
-set(HAVE_MESSAGE_LINK_TRACEPOINTS OFF)
-get_target_property(_tracetools_include_dirs tracetools::tracetools INTERFACE_INCLUDE_DIRECTORIES)
-foreach(_dir ${_tracetools_include_dirs})
-  if(EXISTS "${_dir}/tracetools/tracetools.h")
-    file(STRINGS "${_dir}/tracetools/tracetools.h" _match REGEX "message_link_partial_sync")
-    if(_match)
-      set(HAVE_MESSAGE_LINK_TRACEPOINTS ON)
-    endif()
-  endif()
-endforeach()
-if(NOT HAVE_MESSAGE_LINK_TRACEPOINTS)
-  message(WARNING "tracetools has no message_link_* tracepoints: the 'annotate' parameter will have "
-    "no effect. On Jazzy, build ros2_tracing with jazzy/ros2_tracing_message_link.patch.")
-endif()
-
 # ##################################################################################################
 # Add compiler options
 # ##################################################################################################
@@ -90,9 +73,6 @@ foreach(exe stamped_source stamped_relay time_sync)
     tracetools::tracetools
   )
 endforeach()
-if(HAVE_MESSAGE_LINK_TRACEPOINTS)
-  target_compile_definitions(time_sync PRIVATE HAVE_MESSAGE_LINK_TRACEPOINTS)
-endif()
 
 # ##################################################################################################
 # Install targets

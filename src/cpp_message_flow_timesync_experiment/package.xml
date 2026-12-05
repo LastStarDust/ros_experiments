@@ -17,7 +17,8 @@
   <depend>rcpputils</depend>
   <depend>message_filters</depend>
   <depend>geometry_msgs</depend>
-  <depend>tracetools</depend>
+  <!-- message_link_* tracepoints: ros2_tracing >= 8.10 (rolling) -->
+  <depend version_gte="8.10.0">tracetools</depend>
 
   <exec_depend>ros2launch</exec_depend>
   <exec_depend>launch_ros</exec_depend>

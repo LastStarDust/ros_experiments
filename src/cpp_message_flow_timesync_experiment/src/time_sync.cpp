@@ -38,7 +38,7 @@
 // 2) With the ROS parameter `annotate` set to true, emits the message_link_partial_sync tracepoint
 //    once, like the author's PartialSyncNtoMNode does. The rcl subscription handles are taken from
 //    the rclcpp::Subscription wrapped by message_filters::Subscriber (getSubscriber()).
-//    message_filters, rclcpp and ros2_tracing are not modified.
+//    message_filters, rclcpp and ros2_tracing (>= 8.10, rolling) are not modified.
 // 3) Logs the tick index (point.x) of the two synchronized input messages, as ground truth for
 //    scripts/check_links.py.
 
@@ -49,9 +49,9 @@ class TimeSyncNode : public rclcpp::Node
 public:
   explicit TimeSyncNode(const std::pair<std::vector<char>, std::vector<char>> & topics)
   : Node("time_sync"),
-    sub_0_(this, std::string("topic_") + topics.first.at(0)),
-    sub_1_(this, std::string("topic_") + topics.first.at(1)),
-    sync_(sub_0_, sub_1_, 10)
+    sub_0_(this, std::string("topic_") + topics.first.at(0), rclcpp::QoS(10)),
+    sub_1_(this, std::string("topic_") + topics.first.at(1), rclcpp::QoS(10)),
+    sync_(10, sub_0_, sub_1_)
   {
     pub_ = this->create_publisher<MsgT>(std::string("topic_") + topics.second.at(0), 10);
     sync_.registerCallback(
@@ -63,7 +63,6 @@ public:
       topics.first.at(0), topics.first.at(1), topics.second.at(0), annotate ? "true" : "false");
 
     if (annotate) {
-#ifdef HAVE_MESSAGE_LINK_TRACEPOINTS
       // Annotate message links (as in the author's PartialSyncNtoMNode)
       std::vector<const void *> link_subs = {
         static_cast<const void *>(sub_0_.getSubscriber()->get_subscription_handle().get()),
@@ -75,11 +74,6 @@ public:
       TRACETOOLS_TRACEPOINT(
         message_link_partial_sync,
         link_subs.data(), link_subs.size(), link_pubs.data(), link_pubs.size());
-#else
-      RCLCPP_WARN(
-        this->get_logger(),
-        "annotate=true, but tracetools has no message_link_* tracepoints (see README)");
-#endif
     }
   }
 
