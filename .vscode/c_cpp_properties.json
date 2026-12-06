@@ -21,12 +21,12 @@
         "/opt/ros/rolling/include/**",
         "/usr/include/**"
       ],
-      "name": "ros2-jazzy",
+      "name": "ros2-rolling",
       "intelliSenseMode": "linux-gcc-x64",
       "compilerPath": "/usr/bin/g++",
       "cStandard": "gnu11",
       "cppStandard": "c++17",
-      "compileCommands": "${workspaceFolder}/build/cpp_time_synchronizer_experiment/compile_commands.json"
+      "compileCommands": "${workspaceFolder}/build/compile_commands.json"
     }
   ],
   "version": 4
