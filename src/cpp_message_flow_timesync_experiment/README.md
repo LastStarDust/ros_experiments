@@ -2,86 +2,69 @@
 
 Can the ROS 2 message flow analysis of
 [Bédard et al., *Message Flow Analysis with Complex Causal Links for Distributed ROS 2 Systems*](https://arxiv.org/abs/2204.10208)
-link one output message to **all** of its inputs when the node uses
-`message_filters::TimeSynchronizer` (ExactTime)?
+link an output of a `message_filters::TimeSynchronizer` (ExactTime) node to **all** of its inputs?
 
-Target: **ROS 2 Rolling, eProsima Fast DDS (`rmw_fastrtps_cpp`)**. The `message_link_*`
-annotation tracepoints are part of ros2_tracing from 8.10, so Rolling needs no extra setup.
+**Yes, if the node emits the `message_link_partial_sync` annotation from its own code.**
+`message_filters`, `rclcpp` and `ros2_tracing` stay unmodified. Without the annotation, the
+analysis links each output only to the input whose subscription callback completed the pair,
+because the synchronizer publishes from inside that callback.
 
-## Short answer
+## Experiment
 
-* **Without annotation: no.** The synchronizer callback runs inside the callback of the input that
-  completes the set, so the analysis only links the output to that one input.
-* **With the `message_link_partial_sync` annotation, emitted from the node's own code: yes**, the
-  output is linked to every input. `message_filters`, `rclcpp` and `ros2_tracing` do not need to be modified.
-* **Limit:** the analysis takes, for each input, the most recent message *received* before the
-  output. TimeSynchronizer matches by `header.stamp`. When one input lags the other by more than one
-  period, the link points to the wrong message.
+`stamped_source` publishes the same `PointStamped` on `topic_a` and `topic_b` every 100 ms, with
+`header.stamp` and `point.x` both set to the tick index. `time_sync` feeds the two topics to a
+`TimeSynchronizer`, publishes each matched pair on `topic_c`, logs which ticks it used (the ground
+truth), and emits the annotation at startup. `check_links.py` applies the analysis' link rules to
+the trace and compares the result with that log.
 
-## Results (Rolling, Fast DDS, 10 Hz, 10 s)
+Both inputs of a tick arrive well within one period. The analysis links each output to the latest
+message received on each annotated input, which here is always the message the synchronizer matched
+by stamp. If one input lagged by more than a period, that would no longer hold.
 
-Tested with Rolling built from source (Dec 2026): tracetools 9.0.1, message_filters 8.0.5,
-Fast DDS 3.6.3 (on Ubuntu 24.04; Rolling targets 26.04).
+## Result
 
-| Scenario | `annotate` | Input links per output | Linked inputs == inputs used by TimeSynchronizer |
-|---|---|---|---|
-| lockstep (inputs arrive together) | false | 1 | 0/99 (one input missing) |
-| lockstep | true | 2 | **97/97** |
-| lag (input b ~120 ms late) | false | 1 | 0/98 (one input missing) |
-| lag | true | 2 | **0/97** (a(k+1) or later linked instead of a(k)) |
+Rolling binaries on Ubuntu 26.04 (Dec 2026), Fast DDS 3.6.3, tracetools 9.0.0,
+message_filters 8.0.5, 10 s run: **98/98** traced `topic_c` outputs are linked to exactly the two
+inputs the synchronizer used (one callback→publication link and one partial-sync link each).
+`time_sync` logged 105 pairs; the last few outputs were most likely published after tracing
+stopped at shutdown.
 
-## Contents
+In this repository's workspace, a built `message_filters_pr319` overlay is used instead of the
+stock `message_filters`; it gives the same result.
+
+## Files
 
 | Path | What |
 |---|---|
-| `src/time_sync.cpp` | 2-to-1 `TimeSynchronizer` node, optional `message_link_partial_sync` annotation (parameter `annotate`) |
-| `src/stamped_source.cpp` | Author's `SourceNode`, unmodified, with a `PointStamped` generator: same `header.stamp` on all topics of one tick |
-| `src/stamped_relay.cpp` | Author's `SyncOneToOneNode`, unmodified, with a busy-wait, used to delay one input |
-| `launch/timesync_lockstep.launch.py` | `source(a,b) -> time_sync(ab->c)` |
-| `launch/timesync_lag.launch.py` | `source(a,d)`, `d -> relay -> e -> relay -> f -> relay -> b`, `time_sync(ab->c)` |
-| `scripts/check_links.py` | Applies the Trace Compass link rules to a trace and compares with the node's ground truth |
+| `src/source_node.cpp` | `stamped_source`, adapted from `SourceNode` in the author's [test cases](https://github.com/christophebedard/ros2-message-flow-test-cases) (commit `844c48b`) |
+| `src/test_node.cpp` | `time_sync`: the `TimeSynchronizer` node with the annotation |
+| `include/cpp_message_flow_timesync_experiment/constants.hpp` | Topic names, message type, source period |
+| `launch/launch.py` | Runs both nodes with Fast DDS for `length` seconds (default 10) while tracing, after the author's [ros2-message-flow-analysis](https://github.com/christophebedard/ros2-message-flow-analysis) examples |
+| `scripts/check_links.py` | Computes the links from the trace and compares them with the `time_sync` log |
 
-The launch files follow the author's
-[ros2-message-flow-analysis](https://github.com/christophebedard/ros2-message-flow-analysis)
-examples (`tracetools_launch` `Trace` action, `ros2:*` UST events). They set
-`RMW_IMPLEMENTATION=rmw_fastrtps_cpp`. The author's
-[test-case nodes](https://github.com/christophebedard/ros2-message-flow-test-cases) are fetched by
-CMake at a pinned commit and reused as is.
-
-## Setup (Rolling)
-
-In the repository's `ros:rolling` devcontainer, or any Rolling install:
+## Run
 
 ```bash
-sudo apt install lttng-tools liblttng-ust-dev python3-lttng python3-babeltrace
+# Once, from the workspace root
 rosdep install --from-paths src --ignore-src -y
 colcon build --packages-up-to cpp_message_flow_timesync_experiment
 source install/setup.bash
 ros2 run tracetools status   # must print "Tracing enabled"
+
+# Each run; the trace is written to the current directory
+ros2 launch cpp_message_flow_timesync_experiment launch.py > timesync.log 2>&1
+ros2 run cpp_message_flow_timesync_experiment check_links.py $(ls -d trace-fastdds-timesync-* | tail -1)/ timesync.log
 ```
 
-## Run and check
+`check_links.py` applies the rules of the Trace Compass incubator ROS 2 plugin, which implements
+the paper's analysis:
 
-```bash
-lttng-sessiond --daemonize   # if no session daemon is running
-export ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST
-for s in lockstep lag; do for a in false true; do
-  ros2 launch cpp_message_flow_timesync_experiment timesync_$s.launch.py annotate:=$a > ${s}_$a.log 2>&1
-done; done
-
-# Traces are written to the current directory: trace-fastdds-timesync-<scenario>-annotate-<a>-<time>/
-ros2 run cpp_message_flow_timesync_experiment check_links.py trace-fastdds-timesync-lag-annotate-true-*/ lag_true.log
-```
-
-`check_links.py` loads the trace with `tracetools_analysis`/`tracetools_read`. It then applies the
-rules of the Trace Compass incubator ROS 2 plugin, which is the paper's analysis:
-
-* A subscription callback instance spans from `rmw_take` to `callback_end`. A publication on the same thread inside it is a callback→publication link.
-* For an annotated `partial_sync` publisher, each annotated subscription is linked to the callback
-  instance at the publication time or, if none, the previous one
-  (`getWaitPartialSyncSegmentsBeforePublication`, `getPreviousSubCallbackInstanceInterval`).
+* A publication made inside a subscription callback (from `rmw_take` to `callback_end`, same
+  thread) is linked to that callback's message.
+* For a publisher in an annotated `partial_sync` link, each annotated subscription is linked to its
+  callback instance at the publication time or, if none, the previous one.
 * A publication is matched to its reception by `rmw_publish.timestamp == rmw_take.source_timestamp`
-  on the same topic. With the rmw-level tracepoints (Jazzy and later), no DDS fork is needed.
+  on the same topic.
 
-To view the flows in Trace Compass, open the trace folders, install the ROS 2 features of the
-Trace Compass Incubator, and run *Message Flow* on a `/topic_c` publication.
+To see the flows graphically, open the trace in Trace Compass with the Incubator's ROS 2 features
+and run *Message Flow* on a `/topic_c` publication.

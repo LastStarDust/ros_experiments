@@ -10,9 +10,9 @@ if(NOT CMAKE_C_STANDARD)
   set(CMAKE_C_STANDARD 99)
 endif()
 
-# Default to C++17 (the reused test-case code targets C++17)
+# Default to C++23
 if(NOT CMAKE_CXX_STANDARD)
-  set(CMAKE_CXX_STANDARD 17)
+  set(CMAKE_CXX_STANDARD 23)
 endif()
 
 # ##################################################################################################
@@ -21,22 +21,9 @@ endif()
 
 find_package(ament_cmake REQUIRED)
 find_package(rclcpp REQUIRED)
-find_package(rcpputils REQUIRED)
 find_package(message_filters REQUIRED)
 find_package(geometry_msgs REQUIRED)
 find_package(tracetools REQUIRED)
-
-# Test-case nodes from the article's author, reused unmodified (SourceNode, SyncOneToOneNode, utils):
-# https://github.com/christophebedard/ros2-message-flow-test-cases
-# Only the sources are fetched (SOURCE_SUBDIR does not exist, so the package itself is not built).
-# Offline: -DFETCHCONTENT_SOURCE_DIR_ROS2_MESSAGE_FLOW_TESTCASES=/path/to/ros2-message-flow-test-cases
-include(FetchContent)
-FetchContent_Declare(ros2_message_flow_testcases
-  GIT_REPOSITORY https://github.com/christophebedard/ros2-message-flow-test-cases.git
-  GIT_TAG 844c48b543134f2ce1bca1ebb08aac7086418bec
-  SOURCE_SUBDIR do-not-add-subdirectory
-)
-FetchContent_MakeAvailable(ros2_message_flow_testcases)
 
 # ##################################################################################################
 # Add compiler options
@@ -50,23 +37,14 @@ endif()
 # Build targets
 # ##################################################################################################
 
-add_library(message_flow_testcases_utils STATIC
-  "${ros2_message_flow_testcases_SOURCE_DIR}/src/utils.cpp"
-)
-target_include_directories(message_flow_testcases_utils PUBLIC
-  "${ros2_message_flow_testcases_SOURCE_DIR}/include"
-)
-# The upstream utils.hpp/utils.cpp rely on <cstdint> and <stdexcept> being included transitively,
-# which newer GCC versions no longer do
-target_compile_options(message_flow_testcases_utils PUBLIC
-  "SHELL:-include cstdint" "SHELL:-include stdexcept"
-)
-target_link_libraries(message_flow_testcases_utils PUBLIC rcpputils::rcpputils)
+add_executable(stamped_source src/source_node.cpp)
+add_executable(time_sync src/test_node.cpp)
 
-foreach(exe stamped_source stamped_relay time_sync)
-  add_executable(${exe} "src/${exe}.cpp")
+foreach(exe stamped_source time_sync)
+  target_include_directories(${exe} PRIVATE
+    "$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>"
+  )
   target_link_libraries(${exe}
-    message_flow_testcases_utils
     rclcpp::rclcpp
     message_filters::message_filters
     ${geometry_msgs_TARGETS}
@@ -82,7 +60,6 @@ install(DIRECTORY launch DESTINATION share/${PROJECT_NAME})
 
 install(TARGETS
   stamped_source
-  stamped_relay
   time_sync
   DESTINATION lib/${PROJECT_NAME}
 )

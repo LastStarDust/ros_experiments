@@ -8,13 +8,11 @@
     message_filters TimeSynchronizer node
   </description>
   <maintainer email="pintaudi@axelspace.com">pintaudi</maintainer>
-  <license>Apache-2.0</license>
+  <license>Proprietary</license>
 
   <buildtool_depend>ament_cmake</buildtool_depend>
-  <buildtool_depend>git</buildtool_depend>
 
   <depend>rclcpp</depend>
-  <depend>rcpputils</depend>
   <depend>message_filters</depend>
   <depend>geometry_msgs</depend>
   <!-- message_link_* tracepoints: ros2_tracing >= 8.10 (rolling) -->
