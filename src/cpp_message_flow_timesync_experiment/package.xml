@@ -1,0 +1,31 @@
+<?xml version="1.0"?>
+<?xml-model href="http://download.ros.org/schema/package_format3.xsd" schematypens="http://www.w3.org/2001/XMLSchema"?>
+<package format="3">
+  <name>cpp_message_flow_timesync_experiment</name>
+  <version>0.0.0</version>
+  <description>
+    Experimenting with ROS 2 message flow analysis (ros2_tracing message links) on a
+    message_filters TimeSynchronizer node
+  </description>
+  <maintainer email="pintaudi@axelspace.com">pintaudi</maintainer>
+  <license>Proprietary</license>
+
+  <buildtool_depend>ament_cmake</buildtool_depend>
+
+  <depend>rclcpp</depend>
+  <depend>message_filters</depend>
+  <depend>geometry_msgs</depend>
+  <!-- message_link_* tracepoints: ros2_tracing >= 8.10 (rolling) -->
+  <depend version_gte="8.10.0">tracetools</depend>
+
+  <exec_depend>ros2launch</exec_depend>
+  <exec_depend>launch_ros</exec_depend>
+  <exec_depend>rmw_fastrtps_cpp</exec_depend>
+  <exec_depend>tracetools_launch</exec_depend>
+  <exec_depend>tracetools_analysis</exec_depend>
+  <exec_depend>lttng-tools</exec_depend>
+
+  <export>
+    <build_type>ament_cmake</build_type>
+  </export>
+</package>
