@@ -1,5 +1,5 @@
-#ifndef CPP_MESSAGE_FLOW_TIMESYNC_EXPERIMENT__CONSTANTS_HPP_
-#define CPP_MESSAGE_FLOW_TIMESYNC_EXPERIMENT__CONSTANTS_HPP_
+#ifndef CPP_TRACING_EXPERIMENT__CONSTANTS_HPP_
+#define CPP_TRACING_EXPERIMENT__CONSTANTS_HPP_
 
 #include <chrono>
 
@@ -23,4 +23,4 @@ inline constexpr std::chrono::milliseconds kPeriod{100};
 
 } // namespace message_flow_timesync
 
-#endif // CPP_MESSAGE_FLOW_TIMESYNC_EXPERIMENT__CONSTANTS_HPP_
+#endif // CPP_TRACING_EXPERIMENT__CONSTANTS_HPP_

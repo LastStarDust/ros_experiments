@@ -16,8 +16,7 @@ using message_flow_timesync::MsgT;
 /// (topic names in constants.hpp):
 /// - header.stamp = k seconds, identical on both topics, so
 ///   message_filters' ExactTime policy can match them;
-/// - point.x = k, the tick index, used as ground truth by
-///   scripts/check_links.py.
+/// - point.x = k, the tick index, logged by time_sync as ground truth.
 ///
 /// A timer-to-N link needs no instrumentation: the analysis attributes the
 /// published messages to the timer callback.
