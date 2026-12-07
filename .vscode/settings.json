@@ -4,8 +4,10 @@
     "C_Cpp.default.intelliSenseMode": "linux-gcc-x64",
     "C_Cpp.default.compilerPath": "/usr/bin/g++",
     "C_Cpp.default.cppStandard": "c++17",
-    "C_Cpp.default.configurationProvider": "ms-vscode.cmake-tools",
-    "C_Cpp.default.compileCommands": "${workspaceFolder}/build/cpp_time_synchronizer_experiment/compile_commands.json",
+    "C_Cpp.default.compileCommands": "${workspaceFolder}/build/compile_commands.json",
+    "terminal.integrated.env.linux": {
+        "CMAKE_EXPORT_COMPILE_COMMANDS": "ON"
+    },
     "C_Cpp.default.includePath": [
         "${workspaceFolder}/src/**",
         "${workspaceFolder}/src/message_filters_pr319/include/**",

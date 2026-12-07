@@ -20,17 +20,11 @@ endif()
 # Dependencies
 # ##################################################################################################
 
-find_package(rclcpp REQUIRED)
 find_package(ament_cmake REQUIRED)
+find_package(rclcpp REQUIRED)
 find_package(rclcpp_lifecycle REQUIRED)
 find_package(lifecycle_msgs REQUIRED)
 find_package(std_srvs REQUIRED)
-
-set(AMENT_DEPENDENCIES
-    "rclcpp"
-    "rclcpp_lifecycle"
-    "lifecycle_msgs"
-    "std_srvs")
 
 # ##################################################################################################
 # Add compiler options
@@ -45,10 +39,20 @@ endif()
 # ##################################################################################################
 
 add_executable(test_server "src/test_server.cpp")
-ament_target_dependencies(test_server ${AMENT_DEPENDENCIES})
+target_link_libraries(test_server
+  rclcpp::rclcpp
+  rclcpp_lifecycle::rclcpp_lifecycle
+  lifecycle_msgs::lifecycle_msgs
+  std_srvs::std_srvs
+)
 
 add_executable(test_client "src/test_client.cpp")
-ament_target_dependencies(test_client ${AMENT_DEPENDENCIES})
+target_link_libraries(test_client
+  rclcpp::rclcpp
+  rclcpp_lifecycle::rclcpp_lifecycle
+  lifecycle_msgs::lifecycle_msgs
+  std_srvs::std_srvs
+)
 
 # ##################################################################################################
 # Install targets
