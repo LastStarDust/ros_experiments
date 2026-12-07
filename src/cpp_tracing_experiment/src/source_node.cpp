@@ -5,7 +5,7 @@
 
 #include "rclcpp/rclcpp.hpp"
 
-#include "cpp_message_flow_timesync_experiment/constants.hpp"
+#include "cpp_tracing_experiment/constants.hpp"
 
 using message_flow_timesync::kPeriod;
 using message_flow_timesync::MsgT;

@@ -1,9 +1,9 @@
 # ##################################################################################################
-# CMake configuration for cpp_message_flow_timesync_experiment
+# CMake configuration for cpp_tracing_experiment
 # ##################################################################################################
 
 cmake_minimum_required(VERSION 3.24)
-project(cpp_message_flow_timesync_experiment VERSION 0.0.0 LANGUAGES C CXX)
+project(cpp_tracing_experiment VERSION 0.0.0 LANGUAGES C CXX)
 
 # Default to C99
 if(NOT CMAKE_C_STANDARD)

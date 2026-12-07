@@ -1,7 +1,7 @@
 <?xml version="1.0"?>
 <?xml-model href="http://download.ros.org/schema/package_format3.xsd" schematypens="http://www.w3.org/2001/XMLSchema"?>
 <package format="3">
-  <name>cpp_message_flow_timesync_experiment</name>
+  <name>cpp_tracing_experiment</name>
   <version>0.0.0</version>
   <description>
     Experimenting with ROS 2 message flow analysis (ros2_tracing message links) on a
@@ -22,7 +22,6 @@
   <exec_depend>launch_ros</exec_depend>
   <exec_depend>rmw_fastrtps_cpp</exec_depend>
   <exec_depend>tracetools_launch</exec_depend>
-  <exec_depend>tracetools_analysis</exec_depend>
   <exec_depend>lttng-tools</exec_depend>
 
   <export>
