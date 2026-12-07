@@ -4,6 +4,8 @@
 """
 TimeSynchronizer 2-to-1 with message_link_partial_sync annotation: source(a,b) -> time_sync(ab->c).
 
+time_sync variant: single-threaded executor, default callback group.
+
 Both inputs of one tick are published together, so they arrive at time_sync well within one
 period of each other.
 """
@@ -23,7 +25,7 @@ def generate_launch_description():
         # eProsima Fast DDS
         launch.actions.SetEnvironmentVariable('RMW_IMPLEMENTATION', 'rmw_fastrtps_cpp'),
         Trace(
-            session_name='trace-fastdds-timesync',
+            session_name='trace-fastdds-timesync-single-thread',
             append_timestamp=True,
             base_path=os.getcwd(),
             events_kernel=[],
@@ -33,13 +35,13 @@ def generate_launch_description():
             ],
         ),
         launch_ros.actions.Node(
-            package='cpp_message_flow_timesync_experiment',
+            package='cpp_tracing_experiment',
             executable='stamped_source',
             output='screen',
         ),
         launch_ros.actions.Node(
-            package='cpp_message_flow_timesync_experiment',
-            executable='time_sync',
+            package='cpp_tracing_experiment',
+            executable='test_node_single_thread',
             output='screen',
         ),
         # Shut down after some time, otherwise the system would run indefinitely

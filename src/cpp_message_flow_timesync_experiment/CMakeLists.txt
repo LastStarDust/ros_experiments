@@ -38,9 +38,16 @@ endif()
 # ##################################################################################################
 
 add_executable(stamped_source src/source_node.cpp)
-add_executable(time_sync src/test_node.cpp)
+set(TEST_NODES
+  test_node_single_thread
+  test_node_mutually_exclusive
+  test_node_reentrant
+)
+foreach(exe ${TEST_NODES})
+  add_executable(${exe} src/${exe}.cpp)
+endforeach()
 
-foreach(exe stamped_source time_sync)
+foreach(exe stamped_source ${TEST_NODES})
   target_include_directories(${exe} PRIVATE
     "$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>"
   )
@@ -60,10 +67,8 @@ install(DIRECTORY launch DESTINATION share/${PROJECT_NAME})
 
 install(TARGETS
   stamped_source
-  time_sync
+  ${TEST_NODES}
   DESTINATION lib/${PROJECT_NAME}
 )
-
-install(PROGRAMS scripts/check_links.py DESTINATION lib/${PROJECT_NAME})
 
 ament_package()

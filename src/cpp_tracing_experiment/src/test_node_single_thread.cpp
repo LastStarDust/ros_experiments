@@ -7,7 +7,7 @@
 #include "message_filters/time_synchronizer.hpp"
 #include "tracetools/tracetools.h"
 
-#include "cpp_message_flow_timesync_experiment/constants.hpp"
+#include "cpp_tracing_experiment/constants.hpp"
 
 // Node purpose:
 // - 2-to-1 node using message_filters::TimeSynchronizer (ExactTime policy),
@@ -24,7 +24,10 @@
 //    from the rclcpp::Subscription wrapped by message_filters::Subscriber
 //    (getSubscriber()).
 // 3) Logs the tick index (point.x) of the two synchronized input messages, as
-//    ground truth for scripts/check_links.py.
+//    ground truth to compare with the message flow analysis.
+// 4) Variant "single thread": both subscribers are in the node's default
+//    callback group and the node is spun by a SingleThreadedExecutor, so the
+//    topic_a and topic_b callbacks run one after the other on one thread.
 
 using message_flow_timesync::MsgT;
 
@@ -75,7 +78,11 @@ private:
 
 int main(int argc, char *argv[]) {
   rclcpp::init(argc, argv);
-  rclcpp::spin(std::make_shared<TestNode>());
+  // Keep the node alive: the executor only holds a weak reference to it
+  auto node = std::make_shared<TestNode>();
+  rclcpp::executors::SingleThreadedExecutor executor;
+  executor.add_node(node);
+  executor.spin();
   rclcpp::shutdown();
   return 0;
 }
